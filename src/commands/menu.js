@@ -68,6 +68,14 @@ function buildMenuText() {
 ▸ *.togif*
   └ Ubah stiker animasi → GIF
 
+▸ *.ttp <teks>* / *.teks*
+  └ Buat stiker dari teks (statis)
+  └ Contoh: _.ttp Halo dunia_
+
+▸ *.ttpv <teks>* / *.teksanim*
+  └ Stiker teks animasi mengetik
+  └ Contoh: _.ttpv Selamat pagi semua_
+
 ▸ *.edits <teks>* — _(owner)_
   └ Ganti/tambah teks pada stiker
   └ _.edits Bagas_ → kotak putih di bawah
@@ -78,6 +86,32 @@ function buildMenuText() {
   └ Buat efek pixelated pada gambar/stiker
   └ _.pixel_    → blok 16px (default)
   └ _.pixel 8_  → halus | _.pixel 32_ → blocky
+
+━━━━━━━━━━━━━━━━━━━━━━━
+👁️ *VIEW ONCE* _(owner only)_
+━━━━━━━━━━━━━━━━━━━━━━━
+▸ *.vv* / *.viewonce*
+  └ Reply foto sekali lihat dengan command ini
+  └ Bot kirim ulang sebagai foto biasa
+
+━━━━━━━━━━━━━━━━━━━━━━━
+🚫 *BLOKIR* _(owner only)_
+━━━━━━━━━━━━━━━━━━━━━━━
+▸ *.block* / *.blokir*
+  └ Blokir user (reply/mention/nomor)
+  └ Contoh: _.block 628123456789_
+
+▸ *.unblock* / *.unblokir*
+  └ Buka blokir user
+
+▸ *.blockgroup*
+  └ Blokir grup ini (atau JID grup)
+
+▸ *.unblockgroup*
+  └ Buka blokir grup ini
+
+▸ *.blocklist*
+  └ Lihat daftar user/grup terblokir
 
 ━━━━━━━━━━━━━━━━━━━━━━━
 🤖 *AI CHAT*
@@ -109,6 +143,17 @@ function buildMenuText() {
 ▸ *.anime*
   └ Cari sumber screenshot anime
   └ Hasil: judul, episode, timestamp
+
+━━━━━━━━━━━━━━━━━━━━━━━
+📥 *DOWNLOAD VIDEO*
+━━━━━━━━━━━━━━━━━━━━━━━
+▸ *.dl <url>*
+  └ Download video (MP4) dari:
+  └ YouTube, Instagram, Facebook,
+  └ TikTok, Twitter/X, Reddit, dll
+
+▸ *.dl audio <url>*
+  └ Download audio (MP3) dari video
 
 ━━━━━━━━━━━━━━━━━━━━━━━
 📌 *Cara pakai:*

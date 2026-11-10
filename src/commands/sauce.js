@@ -185,7 +185,7 @@ module.exports = {
       return
     }
 
-    const isAnime = command === ".anime"
+    const isAnime = (command || "").toLowerCase().startsWith(".anime")
     const imageSource = getAIImageSource(msg)
 
     // ── Tidak ada gambar → tampilkan bantuan ──────────────────────

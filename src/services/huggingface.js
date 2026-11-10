@@ -103,56 +103,121 @@ function checkResponse(status, buffer) {
 // ── Public API ────────────────────────────────────────────────────────────────
 
 /**
+ * Generate gambar via Pollinations.ai (FLUX model, gratis & cepat).
+ * @param {string} prompt
+ * @returns {Promise<Buffer>}
+ */
+function textToImageViaPollinations(prompt) {
+  const encoded = encodeURIComponent(prompt)
+  const seed = Math.floor(Math.random() * 999_999)
+  const url = `https://image.pollinations.ai/prompt/${encoded}?width=1024&height=1024&model=flux&nologo=true&seed=${seed}`
+
+  return new Promise((resolve, reject) => {
+    function doGet(targetUrl) {
+      const req = https.get(targetUrl, (res) => {
+        if (res.statusCode === 301 || res.statusCode === 302) {
+          return doGet(res.headers.location)
+        }
+        if (res.statusCode !== 200) {
+          return reject(
+            Object.assign(new Error("pollinations_error"), {
+              statusCode: res.statusCode,
+              userMessage: `Gagal generate gambar (HTTP ${res.statusCode}). Coba lagi.`,
+            })
+          )
+        }
+        const chunks = []
+        res.on("data", (c) => chunks.push(c))
+        res.on("end", () => resolve(Buffer.concat(chunks)))
+        res.on("error", reject)
+      })
+      req.setTimeout(90_000, () => {
+        req.destroy()
+        reject(
+          Object.assign(new Error("timeout"), {
+            userMessage: "Timeout saat membuat gambar (>90 detik). Coba lagi.",
+          })
+        )
+      })
+      req.on("error", reject)
+    }
+    doGet(url)
+  })
+}
+
+/**
  * Generate gambar dari teks prompt (text-to-image).
- * Menggunakan FLUX.1-schnell via HF router.
+ * Menggunakan Pollinations (FLUX) secara default agar stabil dan cepat,
+ * dengan fallback ke HF Inference jika token tersedia.
  *
  * @param {string} prompt
  * @returns {Promise<Buffer>} Buffer gambar
  */
 async function textToImage(prompt) {
-  if (!HF_TOKEN) {
-    throw Object.assign(new Error("no_hf_token"), {
-      userMessage:
-        "HF_TOKEN belum diset di .env. Daftar gratis di huggingface.co/settings/tokens.",
-    })
-  }
-
-  // Format standar HF Inference API — response adalah binary image
-  const url = `${HF_ROUTER_BASE}/${TEXT_TO_IMAGE_MODEL}`
-  const { status, buffer } = await httpPost(url, {
-    inputs: prompt,
-    parameters: { num_inference_steps: 4 },
-  })
-  checkResponse(status, buffer)
-
-  // Coba parse JSON (beberapa model kembalikan { generated_image: "base64" })
-  // Jika gagal parse, anggap response langsung binary image
   try {
-    const json = JSON.parse(buffer.toString())
-    // Format OpenAI-compatible: { data: [{ b64_json: "..." }] }
-    const b64 = json.data?.[0]?.b64_json ?? json[0]?.generated_image
-    if (b64) return Buffer.from(b64, "base64")
-    // Jika ada field error, lempar
-    if (json.error) throw Object.assign(new Error("hf_api_error"), { userMessage: json.error })
-  } catch (e) {
-    if (e.userMessage) throw e
-    // Bukan JSON = binary image, lanjutkan
-  }
+    return await textToImageViaPollinations(prompt)
+  } catch (pollinationsErr) {
+    console.warn("[TextToImage] Pollinations gagal, mencoba HF:", pollinationsErr.message)
 
-  return buffer
+    if (!HF_TOKEN) throw pollinationsErr
+
+    const url = `${HF_ROUTER_BASE}/${TEXT_TO_IMAGE_MODEL}`
+    const { status, buffer } = await httpPost(url, {
+      inputs: prompt,
+      parameters: { num_inference_steps: 4 },
+    })
+    checkResponse(status, buffer)
+
+    try {
+      const json = JSON.parse(buffer.toString())
+      const b64 = json.data?.[0]?.b64_json ?? json[0]?.generated_image
+      if (b64) return Buffer.from(b64, "base64")
+      if (json.error) throw Object.assign(new Error("hf_api_error"), { userMessage: json.error })
+    } catch (e) {
+      if (e.userMessage) throw e
+    }
+
+    return buffer
+  }
 }
 
 /**
  * Analisis gambar dan kembalikan deskripsi teksnya (image captioning).
- * Menggunakan BLIP via HF router — hasil dipakai untuk .aiedit.
+ * Menggunakan OpenRouter Vision (jika API key tersedia) atau BLIP via HF router.
  *
  * Mengembalikan `null` jika gagal (soft fail — tidak lempar error).
  *
  * @param {Buffer} imageBuffer
  * @returns {Promise<string|null>}
  */
-function captionImage(imageBuffer) {
-  if (!HF_TOKEN) return Promise.resolve(null)
+async function captionImage(imageBuffer) {
+  // Coba via AI Vision (Gemini / OpenRouter) dulu
+  try {
+    const { askAI } = require("../ai/chat")
+    const base64 = imageBuffer.toString("base64")
+    const description = await askAI([
+      {
+        role: "user",
+        content: [
+          {
+            type: "text",
+            text: "Describe the main subject, setting, and artistic style of this image in one concise English phrase for a prompt.",
+          },
+          {
+            type: "image_url",
+            image_url: { url: `data:image/jpeg;base64,${base64}` },
+          },
+        ],
+      },
+    ])
+    if (description && description.trim()) {
+      return description.trim()
+    }
+  } catch {
+    // Vision gagal / tidak support, lanjut ke fallback HF
+  }
+
+  if (!HF_TOKEN) return null
 
   const url = `${HF_ROUTER_BASE}/${CAPTION_MODEL}`
   const parsedUrl = new URL(url)
@@ -164,7 +229,6 @@ function captionImage(imageBuffer) {
       method: "POST",
       headers: {
         Authorization: `Bearer ${HF_TOKEN}`,
-        // BLIP butuh raw image bytes, bukan JSON
         "Content-Type": "image/jpeg",
         "Content-Length": imageBuffer.length,
         "x-wait-for-model": "true",
@@ -187,7 +251,6 @@ function captionImage(imageBuffer) {
       })
     })
 
-    // Soft fail — captioning gagal tidak perlu crash
     req.on("error", () => resolve(null))
     req.setTimeout(30_000, () => { req.destroy(); resolve(null) })
     req.write(imageBuffer)

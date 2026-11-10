@@ -1,4 +1,5 @@
 const { isOwner } = require("../utils/roles")
+const { getReverseStickerSource } = require("../utils/message")
 const { downloadMessageBuffer } = require("../media/download")
 const { replaceTextInSticker, addTextWithBackground } = require("../media/stickerEdit")
 
@@ -90,11 +91,9 @@ module.exports = {
     const { position, text: newText } = parseArgs(rawArg)
 
     // ── Cek apakah ada stiker ─────────────────────────────────────
-    const quoted = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage
-    const isDirectSticker = msg.message?.stickerMessage
-    const isQuotedSticker = quoted?.stickerMessage
+    const stickerSource = getReverseStickerSource(msg)
 
-    if (!isDirectSticker && !isQuotedSticker) {
+    if (!stickerSource) {
       await sock.sendMessage(
         jid,
         {
@@ -116,12 +115,7 @@ module.exports = {
     )
 
     try {
-      // Tentukan sumber stiker
-      const stickerMsg = isDirectSticker
-        ? msg
-        : { key: msg.key, message: quoted }
-
-      const stickerBuffer = await downloadMessageBuffer(stickerMsg, sock)
+      const stickerBuffer = await downloadMessageBuffer(stickerSource, sock)
 
       let resultBuffer
 

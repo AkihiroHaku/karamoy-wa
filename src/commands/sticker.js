@@ -14,6 +14,8 @@ module.exports = {
     const jid = msg.key.remoteJid
     const source = getStickerSource(msg)
 
+    console.log("[sticker] source:", JSON.stringify(source ? { type: source.type, seconds: source.seconds } : null))
+
     if (!source) {
       await sock.sendMessage(
         jid,
@@ -43,7 +45,7 @@ module.exports = {
 
       await sock.sendMessage(jid, { sticker }, { quoted: msg })
     } catch (error) {
-      console.error("Gagal membuat stiker:", error)
+      console.error("Gagal membuat stiker:", error.message)
       await sock.sendMessage(
         jid,
         { text: getMediaDownloadErrorMessage(error) },

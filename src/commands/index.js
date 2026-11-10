@@ -2,16 +2,20 @@ const ping = require("./ping")
 const menu = require("./menu")
 const sticker = require("./sticker")
 const unsticker = require("./unsticker")
+const textsticker = require("./textsticker")
+const viewonce = require("./viewonce")
 const ai = require("./ai")
 const imagine = require("./imagine")
 const sauce = require("./sauce")
 const aiedit = require("./aiedit")
 const editsticker = require("./editsticker")
 const pixel = require("./pixel")
+const dl = require("./dl")
+const block = require("./block")
 
 // Daftarkan semua handler command di sini.
 // Untuk menambah command baru: buat file baru lalu tambahkan di array ini.
-const handlers = [ping, menu, sticker, unsticker, ai, imagine, sauce, aiedit, editsticker, pixel]
+const handlers = [ping, menu, sticker, unsticker, textsticker, viewonce, ai, imagine, sauce, aiedit, editsticker, pixel, dl, block]
 
 /**
  * Dispatch pesan ke handler command yang sesuai.
@@ -26,15 +30,18 @@ const handlers = [ping, menu, sticker, unsticker, ai, imagine, sauce, aiedit, ed
  * @param {string} command - Teks command (sudah lowercase, sudah trim)
  * @returns {Promise<boolean>}
  */
-async function handleCommand(sock, msg, command) {
+async function handleCommand(sock, msg, rawText) {
+  const text = (rawText || "").trim()
+  const commandLower = text.toLowerCase()
+
   for (const handler of handlers) {
     const matched =
       typeof handler.match === "function"
-        ? handler.match(command)
-        : Array.isArray(handler.commands) && handler.commands.includes(command)
+        ? handler.match(commandLower)
+        : Array.isArray(handler.commands) && handler.commands.includes(commandLower)
 
     if (matched) {
-      await handler.handle(sock, msg, command)
+      await handler.handle(sock, msg, text)
       return true
     }
   }

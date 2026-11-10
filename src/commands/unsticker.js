@@ -32,7 +32,8 @@ module.exports = {
 
       const buffer = await downloadMessageBuffer(source, sock)
 
-      if (command === ".toimg") {
+      const cmd = (command || "").toLowerCase()
+      if (cmd === ".toimg") {
         const image = await stickerToImage(buffer)
         await sock.sendMessage(jid, { image }, { quoted: msg })
         return
@@ -43,7 +44,7 @@ module.exports = {
         jid,
         {
           video,
-          gifPlayback: command === ".togif",
+          gifPlayback: cmd === ".togif",
           mimetype: "video/mp4",
         },
         { quoted: msg }

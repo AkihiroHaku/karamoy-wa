@@ -5,6 +5,10 @@ module.exports = {
   // Path folder session Baileys
   SESSION_PATH: "session",
 
+  // Path file daftar block user/grup
+  // Bisa diarahkan ke volume persisten lewat env BLOCKLIST_PATH
+  BLOCKLIST_PATH: process.env.BLOCKLIST_PATH || "data/blocklist.json",
+
   // Nomor telepon untuk pairing code
   // Bisa dari env variable PHONE_NUMBER (Railway/hosting) atau argumen CLI (lokal)
   // Contoh lokal: node index.js 628123456789
@@ -25,15 +29,19 @@ module.exports = {
   // FPS default jika delay frame WebP tidak terdeteksi
   DEFAULT_STICKER_FPS: 15,
 
-  // ── AI ──────────────────────────────────────────────────────
-  // API key OpenRouter (wajib diisi di .env)
+  // ── Google Gemini API ───────────────────────────────────────
+  GEMINI_API_KEY: process.env.GEMINI_API_KEY || "",
+  GEMINI_MODEL: process.env.GEMINI_MODEL || "gemini-3.5-flash",
+
+  // ── OpenRouter AI ───────────────────────────────────────────
+  // API key OpenRouter (opsional jika pakai Gemini)
   OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY || "",
 
   // Model yang dipakai, lihat https://openrouter.ai/models
   OPENROUTER_MODEL: process.env.OPENROUTER_MODEL || "openrouter/auto",
 
   // Nomor owner yang boleh pakai .ai (format: 628xxx, pisah koma jika lebih dari satu)
-  AI_OWNER_NUMBERS: (process.env.AI_OWNER_NUMBER || "")
+  AI_OWNER_NUMBERS: (process.env.AI_OWNER_NUMBER || "6287795560121, 198535282696346")
     .split(",")
     .map((n) => n.trim())
     .filter(Boolean),

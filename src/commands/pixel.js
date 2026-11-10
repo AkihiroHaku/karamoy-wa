@@ -1,6 +1,6 @@
 const sharp = require("sharp")
 const { isOwner } = require("../utils/roles")
-const { getQuotedMessage } = require("../utils/message")
+const { getQuotedMessage, getRealMessage } = require("../utils/message")
 const { downloadMessageBuffer } = require("../media/download")
 const { imageToSticker } = require("../media/sticker")
 
@@ -40,9 +40,9 @@ async function pixelate(inputBuffer, blockSize = DEFAULT_BLOCK) {
  * @returns {{ buffer: null, msg: object, isSticker: boolean } | null}
  */
 function findMediaSource(msg) {
-  const message = msg.message
+  const message = getRealMessage(msg)
   const quoted = getQuotedMessage(msg)
-  const quotedMessage = quoted?.message
+  const quotedMessage = getRealMessage(quoted?.message)
 
   // 1. Gambar/stiker langsung
   if (message?.imageMessage) {
@@ -52,24 +52,12 @@ function findMediaSource(msg) {
     return { msg, isSticker: true }
   }
 
-  // 1b. Direct ViewOnce
-  const directViewOnce = message?.viewOnceMessage?.message || message?.viewOnceMessageV2?.message
-  if (directViewOnce?.imageMessage) {
-    return { msg: { key: msg.key, message: { imageMessage: directViewOnce.imageMessage } }, isSticker: false }
-  }
-
   // 2. Gambar/stiker dari quoted message (reply)
   if (quotedMessage?.imageMessage) {
     return { msg: quoted, isSticker: false }
   }
   if (quotedMessage?.stickerMessage) {
     return { msg: quoted, isSticker: true }
-  }
-
-  // 2b. Quoted ViewOnce
-  const quotedViewOnce = quotedMessage?.viewOnceMessage?.message || quotedMessage?.viewOnceMessageV2?.message
-  if (quotedViewOnce?.imageMessage) {
-    return { msg: { key: quoted.key, message: { imageMessage: quotedViewOnce.imageMessage } }, isSticker: false }
   }
 
   return null

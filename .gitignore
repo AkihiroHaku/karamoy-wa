@@ -1,8 +1,14 @@
 node_modules/
 session/
+data/
 bot.pid
 *.pid
 *.log
 .env
 .env.local
 .env.*.local
+cookies.txt
+
+session_backup.zip
+session_backup.zip.old
+session_b64.txt

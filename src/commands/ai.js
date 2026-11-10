@@ -3,7 +3,7 @@ const { checkAndConsume } = require("../ai/ratelimit")
 const { getHistory, appendHistory, clearHistory } = require("../ai/memory")
 const { getAIImageSource } = require("../utils/message")
 const { downloadMessageBuffer } = require("../media/download")
-const { chatWithAI } = require("../ai/openrouter")
+const { askAI } = require("../ai/chat")
 
 /**
  * Membangun content multimodal (teks + gambar) untuk dikirim ke API vision.
@@ -120,16 +120,15 @@ module.exports = {
       historyText = prompt
     }
 
-    appendHistory(senderJid, "user", historyText)
-
     // ── Panggil AI ────────────────────────────────────────────────
     try {
       const messages = [
         ...history,
         { role: "user", content: userContent },
       ]
-      const reply = await chatWithAI(messages)
+      const reply = await askAI(messages)
 
+      appendHistory(senderJid, "user", historyText)
       appendHistory(senderJid, "assistant", reply)
       await sock.sendMessage(jid, { text: reply }, { quoted: msg })
     } catch (error) {

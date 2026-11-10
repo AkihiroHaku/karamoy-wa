@@ -15,7 +15,8 @@ const store = new Map()
  * @returns {{ role: string, content: string }[]}
  */
 function getHistory(jid) {
-  return store.get(jid) ?? []
+  const history = store.get(jid)
+  return history ? [...history] : []
 }
 
 /**

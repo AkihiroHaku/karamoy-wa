@@ -1,8 +1,10 @@
 # Pakai Node.js 20 LTS Alpine (ringan)
 FROM node:20-alpine
 
-# Install ffmpeg untuk fitur stiker video
-RUN apk add --no-cache ffmpeg
+# Install ffmpeg untuk fitur stiker video, python3 + yt-dlp untuk download video,
+# serta font DejaVu + Noto Emoji agar stiker teks (termasuk emoji) tampil benar.
+RUN apk add --no-cache ffmpeg python3 py3-pip fontconfig ttf-dejavu font-noto-emoji && \
+    pip3 install --no-cache-dir --break-system-packages yt-dlp
 
 # Set working directory
 WORKDIR /app

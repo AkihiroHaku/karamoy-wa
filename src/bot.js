@@ -7,8 +7,13 @@ const {
 } = require("@whiskeysockets/baileys")
 const P = require("pino")
 const qrcode = require("qrcode-terminal")
-const { getMessageText } = require("./utils/message")
+const { getMessageText, getDirectViewOnceSource } = require("./utils/message")
+const { isOwner } = require("./utils/roles")
+const { initBlocklist, isMessageBlocked } = require("./utils/blocklist")
+const { downloadMessageBuffer } = require("./media/download")
+const viewOnceCache = require("./media/viewonceCache")
 const { handleCommand } = require("./commands")
+const fs = require("fs")
 const { SESSION_PATH, PHONE_NUMBER } = require("./config")
 
 /**
@@ -19,7 +24,50 @@ const { SESSION_PATH, PHONE_NUMBER } = require("./config")
 // Waktu bot mulai (detik Unix) — untuk filter pesan lama saat reconnect
 const BOT_START_TIME = Math.floor(Date.now() / 1000)
 
+const VIEW_ONCE_COMMANDS = [".vv", ".viewonce"]
+
+/**
+ * Cek apakah teks adalah command untuk membuka view-once.
+ * @param {string} text
+ * @returns {boolean}
+ */
+function isViewOnceCommandText(text) {
+  return VIEW_ONCE_COMMANDS.includes((text || "").toLowerCase())
+}
+
+/**
+ * Mengunduh media view-once langsung dan menyimpannya ke cache sementara.
+ * Tidak mengirim pesan apa pun.
+ *
+ * @param {object} sock
+ * @param {object} msg
+ * @param {object} source - Hasil getDirectViewOnceSource
+ */
+async function cacheViewOnceMedia(sock, msg, source) {
+  const task = (async () => {
+    try {
+      const buffer = await downloadMessageBuffer(msg, sock)
+      viewOnceCache.save(msg.key.id, {
+        buffer,
+        type: source.type,
+        mimetype: source.mimetype,
+        caption: source.caption,
+      })
+      console.log(
+        `[view-once] Media disimpan sementara: ${msg.key.id} (${source.type}, ${buffer.length} byte)`
+      )
+    } catch (error) {
+      console.error(`[view-once] Gagal mengunduh media ${msg.key.id}:`, error.message)
+    }
+  })()
+
+  viewOnceCache.setPending(msg.key.id, task)
+  await task
+}
+
 async function startBot() {
+  await initBlocklist()
+
   const { state, saveCreds } = await useMultiFileAuthState(SESSION_PATH)
 
   const { version, isLatest } = await fetchLatestBaileysVersion()
@@ -74,10 +122,18 @@ async function startBot() {
         "Koneksi terputus.",
         statusCode ? `Kode: ${statusCode}.` : "",
         errorMessage ? `Error: ${errorMessage}.` : "",
-        shouldReconnect ? "Mencoba menyambung ulang..." : "Session logout, scan QR ulang."
+        shouldReconnect ? "Mencoba menyambung ulang..." : "Session logout, membersihkan session lama untuk scan QR ulang..."
       )
 
       if (shouldReconnect) {
+        startBot()
+      } else {
+        try {
+          fs.rmSync(SESSION_PATH, { recursive: true, force: true })
+          console.log("Folder session lama telah dibersihkan. Membuka login baru...")
+        } catch (e) {
+          console.warn("Gagal membersihkan session:", e.message)
+        }
         startBot()
       }
     }
@@ -85,26 +141,43 @@ async function startBot() {
 
   // ── Pesan Masuk ───────────────────────────────────────────────────────────
   sock.ev.on("messages.upsert", async ({ messages, type }) => {
-    const msg = messages[0]
+    if (!Array.isArray(messages)) return
 
-    if (!msg.message) return
-    if (msg.key.fromMe) return
+    for (const msg of messages) {
+      if (!msg?.message) continue
 
-    // Abaikan pesan lama yang di-replay WhatsApp saat reconnect
-    const msgTimestamp = Number(msg.messageTimestamp)
-    if (msgTimestamp && msgTimestamp < BOT_START_TIME) return
+      // Abaikan pesan lama yang di-replay WhatsApp saat reconnect
+      const msgTimestamp = Number(msg.messageTimestamp)
+      if (msgTimestamp && msgTimestamp < BOT_START_TIME) continue
 
-    const text = getMessageText(msg).trim()
-    if (!text) return
+      // Abaikan pesan dari user/grup yang diblokir.
+      // Owner tetap diproses agar bisa membuka blokir.
+      if (!isOwner(msg) && isMessageBlocked(msg)) continue
 
-    const senderJid = msg.key.participant || msg.key.remoteJid
-    console.log(`[Pesan] Dari: ${senderJid} | Isi: "${text}"`)
+      const text = getMessageText(msg).trim()
+      const isViewOnceCommand = msg.key.fromMe && isViewOnceCommandText(text)
 
-    const command = text.toLowerCase()
-    try {
-      await handleCommand(sock, msg, command)
-    } catch (err) {
-      console.error("[Bot] Error saat menangani command:", err.message)
+      // Simpan media view-once agar bisa dikirim ulang lewat .vv.
+      // Download dilakukan sekarang karena media bisa hilang setelah dibuka.
+      const viewOnceSource = getDirectViewOnceSource(msg)
+      if (viewOnceSource) {
+        await cacheViewOnceMedia(sock, msg, viewOnceSource)
+      }
+
+      // Pesan dari akun sendiri hanya diproses untuk command view-once.
+      if (msg.key.fromMe && !isViewOnceCommand) continue
+
+      if (!text) continue
+
+      const senderJid = msg.key.participant || msg.key.remoteJid
+      const ownerStatus = isOwner(msg) ? "✅ OWNER" : "👤 user"
+      console.log(`[Pesan] ${ownerStatus} | JID: ${senderJid} | Isi: "${text}"`)
+
+      try {
+        await handleCommand(sock, msg, text)
+      } catch (err) {
+        console.error("[Bot] Error saat menangani command:", err.message)
+      }
     }
   })
 }

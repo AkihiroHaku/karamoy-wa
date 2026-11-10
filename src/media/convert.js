@@ -3,11 +3,11 @@ const os = require("os")
 const path = require("path")
 const sharp = require("sharp")
 const ffmpeg = require("fluent-ffmpeg")
-const ffmpegInstaller = require("@ffmpeg-installer/ffmpeg")
+const ffmpegStatic = require("ffmpeg-static")
 const { removeTempDir } = require("../utils/fs")
 const { DEFAULT_STICKER_FPS } = require("../config")
 
-ffmpeg.setFfmpegPath(ffmpegInstaller.path)
+ffmpeg.setFfmpegPath(ffmpegStatic)
 
 /**
  * Mendeteksi area transparan (letterboxing) dari satu frame PNG
