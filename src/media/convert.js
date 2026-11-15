@@ -2,12 +2,9 @@ const fs = require("fs/promises")
 const os = require("os")
 const path = require("path")
 const sharp = require("sharp")
-const ffmpeg = require("fluent-ffmpeg")
-const ffmpegStatic = require("ffmpeg-static")
+const { ffmpeg } = require("./ffmpeg")
 const { removeTempDir } = require("../utils/fs")
 const { DEFAULT_STICKER_FPS } = require("../config")
-
-ffmpeg.setFfmpegPath(ffmpegStatic)
 
 /**
  * Mendeteksi area transparan (letterboxing) dari satu frame PNG

@@ -3,15 +3,13 @@ const os = require("os")
 const path = require("path")
 const https = require("https")
 const http = require("http")
+const fsSync = require("fs")
 const sharp = require("sharp")
-const ffmpeg = require("fluent-ffmpeg")
-const ffmpegStatic = require("ffmpeg-static")
+const { ffmpeg } = require("./ffmpeg")
 const { createCanvas, GlobalFonts, loadImage } = require("@napi-rs/canvas")
 const twemojiParser = require("twemoji-parser")
 const { removeTempDir } = require("../utils/fs")
 const { STICKER_SIZE } = require("../config")
-
-ffmpeg.setFfmpegPath(ffmpegStatic)
 
 // ── Tampilan ─────────────────────────────────────────────────────────────────
 const BG_COLOR     = "#FFFFFF"
@@ -48,6 +46,8 @@ const emojiImageCache = new Map()
 // fallback glyph ketika font utama tidak punya karakter tersebut.
 const FONT_PREFERENCE = [
   "Arial",
+  "Roboto",
+  "Roboto Condensed",
   "DejaVu Sans",
   "Liberation Sans",
   "Noto Sans",
@@ -71,6 +71,79 @@ const EMOJI_FONT_PREFERENCE = [
   "DejaVu Sans",
   "sans-serif",
 ]
+
+// Font yang didaftarkan eksplisit. Android/Termux tidak menyediakan fontconfig
+// dan @napi-rs/canvas tidak otomatis membaca font sistem, sehingga canvas bisa
+// tidak punya glyph sama sekali (teks tidak tergambar / stiker putih).
+const SYSTEM_FONT_FILES = [
+  "/system/fonts/Roboto-Regular.ttf",
+  "/system/fonts/Roboto-Bold.ttf",
+  "/system/fonts/RobotoCondensed-Bold.ttf",
+  "/system/fonts/NotoSans-Regular.ttf",
+  "/system/fonts/NotoSans-Bold.ttf",
+  "/system/fonts/NotoColorEmoji.ttf",
+]
+
+const SYSTEM_FONT_DIRS = [
+  "/system/fonts",
+  process.env.PREFIX ? path.join(process.env.PREFIX, "share/fonts") : null,
+  process.env.WINDIR ? path.join(process.env.WINDIR, "Fonts") : null,
+  "/usr/share/fonts",
+  "/usr/local/share/fonts",
+].filter(Boolean)
+
+let systemFontsRegistered = false
+
+/**
+ * Daftarkan font sistem ke canvas. Dipanggil sekali sebelum daftar family
+ * di-cache, agar `buildFamilyList` bisa menemukan font yang benar-benar ada.
+ */
+function registerSystemFonts() {
+  if (systemFontsRegistered) return
+  systemFontsRegistered = true
+
+  for (const fontPath of SYSTEM_FONT_FILES) {
+    try {
+      if (fsSync.existsSync(fontPath)) GlobalFonts.registerFromPath(fontPath)
+    } catch {
+      // Font tidak bisa dibaca — lewati, masih ada fallback lain.
+    }
+  }
+
+  try {
+    if (GlobalFonts.families.length) return
+  } catch {
+    return
+  }
+
+  // Belum ada family terdaftar: muat seluruh direktori font sebagai fallback.
+  for (const fontDir of SYSTEM_FONT_DIRS) {
+    try {
+      if (fsSync.existsSync(fontDir)) GlobalFonts.loadFontsFromDir(fontDir)
+    } catch {
+      // Direktori tidak bisa dibaca — lanjut ke kandidat berikutnya.
+    }
+
+    try {
+      if (GlobalFonts.families.length) return
+    } catch {
+      return
+    }
+  }
+}
+
+registerSystemFonts()
+
+try {
+  if (!GlobalFonts.families.length) {
+    console.warn(
+      "[TextSticker] Tidak ada font yang terdaftar. Teks bisa tampil kosong; " +
+      "install font sistem atau daftarkan file .ttf secara manual."
+    )
+  }
+} catch {
+  // Gagal membaca daftar font — biarkan render berjalan seperti biasa.
+}
 
 let cachedFontFamily      = null
 let cachedEmojiFontFamily = null

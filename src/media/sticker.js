@@ -2,13 +2,10 @@ const fs = require("fs/promises")
 const os = require("os")
 const path = require("path")
 const sharp = require("sharp")
-const ffmpeg = require("fluent-ffmpeg")
-const ffmpegStatic = require("ffmpeg-static")
+const { ffmpeg } = require("./ffmpeg")
 const { removeTempDir } = require("../utils/fs")
 const { downloadMessageBuffer } = require("./download")
 const { STICKER_SIZE, STICKER_QUALITY, DEFAULT_STICKER_FPS } = require("../config")
-
-ffmpeg.setFfmpegPath(ffmpegStatic)
 
 /**
  * Mengkonversi gambar (buffer) menjadi stiker WhatsApp format WebP.
