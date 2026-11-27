@@ -1,7 +1,7 @@
 const os = require("os")
 const fs = require("fs")
 const path = require("path")
-const { MAX_VIDEO_SECONDS, AI_RATE_LIMIT } = require("../config")
+const { MAX_VIDEO_SECONDS, SOUND_STICKER_MAX_SECONDS, AI_RATE_LIMIT } = require("../config")
 
 // Path logo bot — letakkan file gambar di sini
 const LOGO_PATH = path.join(__dirname, "../../assets/logo.jpeg")
@@ -58,6 +58,11 @@ function buildMenuText() {
 ▸ *.sticker* / *.s*
   └ Ubah foto/video (maks ${MAX_VIDEO_SECONDS}d) jadi stiker
   └ Kirim media + caption, atau reply media
+
+▸ *.ss* / *.sound*
+  └ Buat stiker bersuara (maks ${SOUND_STICKER_MAX_SECONDS}d)
+  └ Video + .ss → animasi + audio asli
+  └ Gambar + reply audio + .ss
 
 ▸ *.toimg*
   └ Ubah stiker → gambar PNG

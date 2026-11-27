@@ -41,6 +41,7 @@ function getContextInfo(msg) {
     message.extendedTextMessage?.contextInfo ||
     message.imageMessage?.contextInfo ||
     message.videoMessage?.contextInfo ||
+    message.audioMessage?.contextInfo ||
     message.stickerMessage?.contextInfo ||
     message.documentMessage?.contextInfo ||
     null
@@ -121,6 +122,98 @@ function getStickerSource(msg) {
     seconds: media.seconds || 0,
     message: msg,
   }
+}
+
+/**
+ * Mengambil sumber visual (gambar/video) dari isi pesan.
+ * @param {object} message - Isi pesan yang sudah dinormalisasi
+ * @param {object} originalMessage - Objek pesan asli/quote untuk download
+ * @returns {{ type: string, message: object, mimetype: string } | null}
+ */
+function getVisualSource(message, originalMessage) {
+  if (message?.videoMessage) {
+    return {
+      type: "video",
+      message: originalMessage,
+      mimetype: message.videoMessage.mimetype || "video/mp4",
+    }
+  }
+
+  if (message?.imageMessage) {
+    return {
+      type: "image",
+      message: originalMessage,
+      mimetype: message.imageMessage.mimetype || "image/jpeg",
+    }
+  }
+
+  return null
+}
+
+/**
+ * Mengambil sumber audio dari isi pesan.
+ * @param {object} message
+ * @param {object} originalMessage
+ * @returns {{ type: string, message: object, mimetype: string } | null}
+ */
+function getAudioSource(message, originalMessage) {
+  if (message?.audioMessage) {
+    return {
+      type: "audio",
+      message: originalMessage,
+      mimetype: message.audioMessage.mimetype || "audio/ogg",
+    }
+  }
+
+  return null
+}
+
+/**
+ * Mencari pasangan visual + audio untuk membuat sound sticker.
+ *
+ * Kombinasi yang didukung:
+ *   - Video (langsung atau reply) → visual + audio dari video itu sendiri
+ *   - Gambar + reply audio/voice note → gambar + audio dari reply
+ *   - Pesan audio dengan contextInfo reply ke gambar/video → audio + visual reply
+ *
+ * Audio eksplisit (reply audio atau audio langsung) diprioritaskan
+ * dibanding audio bawaan video.
+ *
+ * @param {object} msg
+ * @returns {{ visual: object, audio: object } | null}
+ */
+function getSoundStickerSource(msg) {
+  const message = getRealMessage(msg)
+  const quoted = getQuotedMessage(msg)
+  const quotedMessage = getRealMessage(quoted?.message)
+
+  const directVisual = getVisualSource(message, msg)
+  const quotedVisual = getVisualSource(quotedMessage, quoted)
+  const visual = directVisual || quotedVisual
+
+  if (!visual) return null
+
+  const directAudio = getAudioSource(message, msg)
+  const quotedAudio = getAudioSource(quotedMessage, quoted)
+
+  let audio = null
+
+  if (quotedAudio) {
+    audio = quotedAudio
+  } else if (directAudio) {
+    audio = directAudio
+  } else if (visual.type === "video") {
+    // Audio ikut dari video yang sama; nanti diekstrak dari buffer video.
+    audio = {
+      type: "embedded",
+      message: visual.message,
+      mimetype: visual.mimetype,
+    }
+  }
+
+  if (!audio) return null
+
+  return { visual, audio }
 }
 
 /**
@@ -248,6 +341,7 @@ module.exports = {
   getQuotedMessageId,
   getDirectViewOnceSource,
   getStickerSource,
+  getSoundStickerSource,
   getReverseStickerSource,
   getAIImageSource,
 }

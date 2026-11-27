@@ -1,6 +1,7 @@
 const ping = require("./ping")
 const menu = require("./menu")
 const sticker = require("./sticker")
+const soundsticker = require("./soundsticker")
 const unsticker = require("./unsticker")
 const textsticker = require("./textsticker")
 const viewonce = require("./viewonce")
@@ -15,7 +16,7 @@ const block = require("./block")
 
 // Daftarkan semua handler command di sini.
 // Untuk menambah command baru: buat file baru lalu tambahkan di array ini.
-const handlers = [ping, menu, sticker, unsticker, textsticker, viewonce, ai, imagine, sauce, aiedit, editsticker, pixel, dl, block]
+const handlers = [ping, menu, sticker, soundsticker, unsticker, textsticker, viewonce, ai, imagine, sauce, aiedit, editsticker, pixel, dl, block]
 
 /**
  * Dispatch pesan ke handler command yang sesuai.

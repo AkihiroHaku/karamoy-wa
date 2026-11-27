@@ -11,6 +11,7 @@ const { getMessageText, getDirectViewOnceSource } = require("./utils/message")
 const { isOwner } = require("./utils/roles")
 const { initBlocklist, isMessageBlocked } = require("./utils/blocklist")
 const { downloadMessageBuffer } = require("./media/download")
+require("./media/soundStickerProto")
 const viewOnceCache = require("./media/viewonceCache")
 const { handleCommand } = require("./commands")
 const fs = require("fs")
@@ -77,17 +78,27 @@ async function startBot() {
 
   const sock = makeWASocket({
     auth: state,
+    version,
+    logger: P({ level: "silent" }),
     browser: Browsers.ubuntu("Chrome"),
     connectTimeoutMs: 60_000,
     defaultQueryTimeoutMs: 60_000,
     markOnlineOnConnect: false,
     printQRInTerminal: false,
-    syncFullHistory: false,   // ← skip load history chat (lebih cepat aktif)
-    version,
-    logger: P({ level: "silent" }),
-    // Diperlukan oleh Baileys ketika syncFullHistory: false
-    // agar tidak error saat retry kirim pesan lama
+
+    // ── Skip sinkronisasi history agar bot langsung siap menerima pesan ──
+    syncFullHistory: false,
+    // Jangan fetch ulang pesan lama saat reconnect
     getMessage: async () => undefined,
+
+    // ── Abaikan status (story) dan saluran (newsletter/channel) ──────────
+    // Mencegah Baileys memproses ribuan event status/channel saat startup
+    // yang bisa memblokir event loop dan membuat bot tidak responsif.
+    shouldIgnoreJid: (jid) => {
+      if (jid === "status@broadcast") return true  // Status WA
+      if (jid.endsWith("@newsletter")) return true // Newsletter / saluran
+      return false
+    },
   })
 
   let pairingCodeRequested = false
@@ -145,6 +156,11 @@ async function startBot() {
 
     for (const msg of messages) {
       if (!msg?.message) continue
+
+      // Abaikan status (story) dan newsletter/saluran
+      const remoteJid = msg.key.remoteJid || ""
+      if (remoteJid === "status@broadcast") continue
+      if (remoteJid.endsWith("@newsletter")) continue
 
       // Abaikan pesan lama yang di-replay WhatsApp saat reconnect
       const msgTimestamp = Number(msg.messageTimestamp)

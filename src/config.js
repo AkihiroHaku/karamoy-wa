@@ -29,6 +29,16 @@ module.exports = {
   // FPS default jika delay frame WebP tidak terdeteksi
   DEFAULT_STICKER_FPS: 15,
 
+  // ── Sound sticker (stiker bersuara) ─────────────────────────
+  // Durasi maksimal audio yang ditempel ke stiker (detik)
+  SOUND_STICKER_MAX_SECONDS: 10,
+
+  // Bitrate audio Opus untuk sound sticker
+  SOUND_STICKER_AUDIO_BITRATE: process.env.SOUND_STICKER_AUDIO_BITRATE || "48k",
+
+  // Mimetype audio sound sticker (harus Opus agar suara diputar WhatsApp)
+  SOUND_STICKER_MIMETYPE: "audio/ogg; codecs=opus",
+
   // ── Google Gemini API ───────────────────────────────────────
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || "",
   GEMINI_MODEL: process.env.GEMINI_MODEL || "gemini-3.5-flash",
